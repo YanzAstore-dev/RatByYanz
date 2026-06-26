@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Guardian Link Vercel Fix</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: { darkBg: '#02040a', cardBg: '#0d1117' }
+                }
+            }
+        }
+    </script>
+    <style>
+        .btn-slowmo { transition: all 900ms cubic-bezier(0.4, 0, 0.2, 1); }
+        .btn-slowmo:active { transform: scale(0.96); filter: brightness(0.8); }
+        .full-lock-screen {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000000; color: #ffffff; z-index: 99999;
+            flex-direction: column; justify-content: center; align-items: center;
+        }
+    </style>
+</head>
+<body class="bg-darkBg text-gray-100 min-h-screen font-sans antialiased overflow-x-hidden">
+
+    <div id="lockScreen" class="full-lock-screen p-6 text-center">
+        <div class="bg-red-500/10 p-5 rounded-full border border-red-500/30 mb-4">
+            <i data-lucide="lock" class="w-12 h-12 text-red-500"></i>
+        </div>
+        <h1 class="text-2xl font-black text-red-500 tracking-wider mb-2">HP TELAH DIKUNCI</h1>
+    </div>
+
+    <div class="w-full min-h-screen px-4 py-6 flex flex-col justify-between">
+        <div>
+            <header class="flex items-center justify-between mb-6 bg-cardBg p-3 rounded-2xl border border-gray-800">
+                <div class="flex items-center space-x-2.5">
+                    <div class="bg-indigo-600 p-2 rounded-xl">
+                        <i data-lucide="shield" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-sm font-bold text-white">Guardian Link Pro</h1>
+                    </div>
+                </div>
+                <span id="connectionBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-yellow-500/10 text-yellow-500 border border-yellow-500/20">Standby</span>
+            </header>
+
+            <div class="bg-gray-900 border border-gray-800 p-3 rounded-xl mb-4 flex items-center justify-between text-xs text-gray-400">
+                <span>📍 Perangkat Terdeteksi:</span>
+                <span id="myDeviceBrand" class="font-bold text-indigo-400">Memeriksa...</span>
+            </div>
+
+            <div id="modeSelector" class="bg-cardBg border border-gray-800 rounded-2xl p-5 shadow-xl mb-4">
+                <h2 class="text-xs font-semibold text-gray-400 mb-3 uppercase">Pilih Mode Perangkat</h2>
+                <div class="flex flex-col gap-3">
+                    <button onclick="switchRole('parent')" class="btn-slowmo p-4 bg-gray-900 border border-gray-800 hover:border-indigo-500 rounded-xl text-left font-bold text-sm">Mode Orang Tua (Monitor)</button>
+                    <button onclick="switchRole('child')" class="btn-slowmo p-4 bg-gray-900 border border-gray-800 hover:border-emerald-500 rounded-xl text-left font-bold text-sm">Mode HP Anak (Target)</button>
+                </div>
+            </div>
+
+            <main id="parentPanel" class="hidden space-y-4">
+                <div class="bg-cardBg border border-gray-800 rounded-2xl p-4 shadow-xl">
+                    <h3 class="text-sm font-bold text-gray-200 mb-2">📱 Pilih HP Anak Yang Terhubung</h3>
+                    <div id="deviceList" class="flex flex-col gap-2 my-2"></div>
+                </div>
+
+                <div id="parentDashboard" class="hidden space-y-4">
+                    <div class="bg-cardBg border border-gray-800 rounded-2xl p-4 shadow-xl">
+                        <div class="w-full bg-black rounded-xl overflow-hidden border border-gray-800 aspect-video flex items-center justify-center relative">
+                            <div id="camStream" class="w-full h-full bg-contain bg-center bg-no-repeat"></div>
+                            <div id="videoPlaceholder" class="text-xs text-gray-500">Menunggu Gambar Kamera...</div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <button id="btnCamFront" class="bg-gray-800 text-white text-xs py-2 rounded-lg">Kamera Wajah</button>
+                            <button id="btnCamBack" class="bg-gray-800 text-white text-xs py-2 rounded-lg">Kamera Belakang</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-cardBg border border-gray-800 rounded-2xl p-4 shadow-xl">
+                        <p id="geoCoords" class="text-xs font-mono font-bold text-emerald-400 bg-gray-900 p-2.5 rounded-lg border border-gray-800 mb-2">Menunggu Koordinat...</p>
+                        <a id="mapsButton" href="#" target="_blank" class="w-full bg-emerald-600 text-white text-xs font-bold py-2.5 rounded-xl flex items-center justify-center opacity-40 pointer-events-none">📍 Lihat di Google Maps</a>
+                    </div>
+
+                    <div class="bg-cardBg border border-gray-800 rounded-2xl p-4 shadow-xl grid grid-cols-2 gap-2">
+                        <button id="btnLock" class="bg-red-600 text-white text-xs font-bold py-3 rounded-xl">🔒 Kunci HP</button>
+                        <button id="btnUnlock" class="bg-gray-800 text-gray-300 text-xs font-bold py-3 rounded-xl border border-gray-700">🔓 Buka</button>
+                        <button id="btnFlashOn" class="bg-yellow-500 text-gray-950 text-xs font-black py-3 rounded-xl col-span-2">⚡ Senter Kedap-Kedip</button>
+                        <button id="btnFlashOff" class="bg-gray-800 text-gray-400 text-xs font-bold py-2 rounded-xl col-span-2 border border-gray-700">Matikan Senter</button>
+                    </div>
+                </div>
+            </main>
+
+            <main id="childPanel" class="hidden">
+                <div class="bg-cardBg border border-emerald-500/20 rounded-2xl p-6 text-center">
+                    <h2 class="text-base font-bold text-gray-100 mb-4">Mode Target Aktif</h2>
+                    <video id="localVideo" autoplay playsinline class="hidden"></video>
+                    <button id="btnStartChild" class="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl">🚀 Hubungkan & Mulai Kamera HD</button>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = { databaseURL: "https://parental-control-demo-default-rtdb.firebaseio.com/" };
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        lucide.createIcons();
+
+        function dapatkanMerekHP() {
+            const ua = navigator.userAgent;
+            if (/android/i.test(ua)) {
+                const cocok = ua.match(/Android\s+[^;]+;\s+([^;)]+)/);
+                return cocok ? cocok[1].trim() : "Android_Device";
+            } else if (/iPhone/i.test(ua)) { return "Apple_iPhone"; }
+            return "PC_Browser";
+        }
+
+        const namaMerekHP = dapatkanMerekHP().replace(/[^a-zA-Z0-9]/g, "_");
+        document.getElementById('myDeviceBrand').innerText = dapatkanMerekHP().replace(/_/g, " ");
+
+        window.switchRole = function(role) {
+            document.getElementById('modeSelector').classList.add('hidden');
+            if(role === 'parent') {
+                document.getElementById('parentPanel').classList.remove('hidden');
+                initParentControl();
+            } else {
+                document.getElementById('childPanel').classList.remove('hidden');
+                initChildStream();
+            }
+        }
+
+        // 💻 SISI ORANG TUA
+        function initParentControl() {
+            onValue(ref(db, 'guardian_secure_hub'), (snapshot) => {
+                const listContainer = document.getElementById('deviceList');
+                listContainer.innerHTML = "";
+                const semuaDevice = snapshot.val();
+
+                if(!semuaDevice) {
+                    listContainer.innerHTML = `<p class="text-xs text-gray-500 italic">Mencari HP anak...</p>`;
+                    return;
+                }
+
+                Object.keys(semuaDevice).forEach((idDevice) => {
+                    const btn = document.createElement('button');
+                    btn.className = "w-full bg-gray-900 border border-gray-800 p-3 rounded-xl text-left text-xs font-bold text-gray-200 block";
+                    btn.innerText = `📱 ${idDevice.replace(/_/g, " ")}`;
+                    btn.onclick = () => {
+                        document.getElementById('parentDashboard').classList.remove('hidden');
+                        bukaKontrolPrivatAnak(idDevice);
+                    };
+                    listContainer.appendChild(btn);
+                });
+            });
+        }
+
+        function bukaKontrolPrivatAnak(idDevice) {
+            const targetPath = `guardian_secure_hub/${idDevice}`;
+            document.getElementById('btnLock').onclick = () => set(ref(db, `${targetPath}/status`), "LOCKED");
+            document.getElementById('btnUnlock').onclick = () => set(ref(db, `${targetPath}/status`), "UNLOCKED");
+            document.getElementById('btnFlashOn').onclick = () => set(ref(db, `${targetPath}/flashlight`), "BLINK");
+            document.getElementById('btnFlashOff').onclick = () => set(ref(db, `${targetPath}/flashlight`), "OFF");
+            document.getElementById('btnCamFront').onclick = () => set(ref(db, `${targetPath}/cam_mode`), "user");
+            document.getElementById('btnCamBack').onclick = () => set(ref(db, `${targetPath}/cam_mode`), "environment");
+
+            onValue(ref(db, `${targetPath}/cam_data`), (snap) => {
+                const d = snap.val();
+                if(d && d.frame) {
+                    document.getElementById('videoPlaceholder').style.display = 'none';
+                    document.getElementById('camStream').style.backgroundImage = `url('${d.frame}')`;
+                }
+            });
+
+            onValue(ref(db, `${targetPath}/lokasi`), (snap) => {
+                const d = snap.val();
+                if(d && d.lat) {
+                    document.getElementById('geoCoords').innerText = `GPS: ${d.lat.toFixed(5)}, ${d.lng.toFixed(5)}`;
+                    document.getElementById('mapsButton').href = `https://www.google.com/maps?q=${d.lat},${d.lng}`;
+                    document.getElementById('mapsButton').classList.remove('opacity-40', 'pointer-events-none');
+                }
+            });
+        }
+
+        // 📱 SISI ANAK
+        function initChildStream() {
+            const myPath = `guardian_secure_hub/${namaMerekHP}`;
+            const startBtn = document.getElementById('btnStartChild');
+            const video = document.getElementById('localVideo');
+            
+            let flashInterval = null, torchTrack = null, camStream = null, currentCamMode = "user";
+            const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+
+            async function launchCamera(mode) {
+                if (camStream) camStream.getTracks().forEach(t => t.stop());
+                try {
+                    camStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: mode, width: 320, height: 240 }, audio: false
+                    });
+                    video.srcObject = camStream;
+                    video.play();
+                } catch (e) { alert("Izinkan kamera di browser Chrome Anda!"); }
+            }
+
+            // PERBAIKAN UTAMA: Event listener ini sekarang terikat dengan benar ke tombol hijau
+            startBtn.addEventListener('click', () => {
+                launchCamera(currentCamMode);
+                startBtn.innerText = "Sistem Menyiarkan Data...";
+                startBtn.disabled = true;
+
+                if ("geolocation" in navigator) {
+                    navigator.geolocation.watchPosition((pos) => {
+                        set(ref(db, `${myPath}/lokasi`), { lat: pos.coords.latitude, lng: pos.coords.longitude });
+                    }, (e) => {}, { enableHighAccuracy: true });
+                }
+
+                setInterval(() => {
+                    if (!video.videoWidth) return;
+                    canvas.width = 320; canvas.height = 240;
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    set(ref(db, `${myPath}/cam_data`), { frame: canvas.toDataURL('image/jpeg', 0.3) });
+                }, 1000);
+            });
+
+            onValue(ref(db, `${myPath}/status`), (snap) => {
+                const s = snap.val();
+                document.getElementById('lockScreen').style.display = (s === "LOCKED") ? 'flex' : 'none';
+            });
+
+            onValue(ref(db, `${myPath}/cam_mode`), (snap) => {
+                const m = snap.val();
+                if(m && m !== currentCamMode) { currentCamMode = m; launchCamera(currentCamMode); }
+            });
+
+            async function setTorch(on) {
+                try {
+                    if (!torchTrack) {
+                        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                        torchTrack = s.getVideoTracks()[0];
+                    }
+                    await torchTrack.applyConstraints({ advanced: [{ torch: on }] });
+                } catch(err) {}
+            }
+
+            onValue(ref(db, `${myPath}/flashlight`), (snap) => {
+                const mode = snap.val(); clearInterval(flashInterval);
+                if(mode === "BLINK") {
+                    let st = false;
+                    flashInterval = setInterval(() => { st = !st; setTorch(st); }, 200);
+                } else {
+                    setTorch(false); if(torchTrack) { torchTrack.stop(); torchTrack = null; }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
